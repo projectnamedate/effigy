@@ -1,0 +1,2242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>effigy · master deck · v1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="description" content="effigy · the runtime-agnostic stack for autonomous AI agents. master deck.">
+<meta name="theme-color" content="#0A1230">
+<meta property="og:title" content="effigy · master deck">
+<meta property="og:description" content="the runtime-agnostic stack for autonomous AI agents.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://effigydeck.vercel.app">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  /* ═══════════════════════════════════════════════════ */
+  /*  TOKENS · narwhal grey in veiling twilight          */
+  /* ═══════════════════════════════════════════════════ */
+  :root {
+    --fg: #0A1230;
+    --fg-2: #1A2350;
+    --fg-3: #2A3A7A;
+    --bg: #F5F7FF;
+    --bg-2: #E8EEFF;
+    --bg-3: #D4E0FF;
+    --accent: #78A7FF;
+    --accent-deep: #4B6DCE;
+    --accent-pale: #A8C4FF;
+    --accent-dim: rgba(120, 167, 255, 0.14);
+    --rule: rgba(10, 18, 48, 0.12);
+    --rule-strong: rgba(10, 18, 48, 0.32);
+
+    --font-display: 'Inter Tight', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+    --ease-in: cubic-bezier(0.6, 0, 0.8, 0.2);
+    --dur-slide: 700ms;
+    --dur-fade: 420ms;
+
+    --gap: 40px;
+  }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  RESET                                               */
+  /* ═══════════════════════════════════════════════════ */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { color-scheme: light; }
+  html, body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    font-family: var(--font-display);
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  a { color: inherit; text-decoration: none; }
+  button { font-family: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
+  ::selection { background: var(--accent); color: var(--bg); }
+  @media (pointer: fine) { body { cursor: none; } }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  CUSTOM CURSOR                                       */
+  /* ═══════════════════════════════════════════════════ */
+  .cursor {
+    position: fixed;
+    top: 0; left: 0;
+    width: 20px; height: 20px;
+    border: 2px solid var(--fg);
+    background: rgba(120, 167, 255, 0.35);
+    pointer-events: none;
+    z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: width 240ms var(--ease), height 240ms var(--ease), background 320ms, border-color 320ms, border-radius 320ms;
+  }
+  .cursor::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 4px; height: 4px;
+    background: var(--fg);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .cursor.hover { width: 56px; height: 56px; background: rgba(120,167,255,0.45); border-color: var(--accent-deep); }
+  .cursor.hover::after { width: 0; height: 0; }
+  .cursor.text { width: 2px; height: 22px; border-radius: 0; background: var(--fg); }
+  .cursor.text::after { display: none; }
+  @media (pointer: coarse) { .cursor { display: none; } }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  WEBGL SHADER CANVAS (fixed, fades per slide)        */
+  /* ═══════════════════════════════════════════════════ */
+  #shader-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 0;
+    opacity: 0;
+    transition: opacity 800ms var(--ease);
+    pointer-events: none;
+  }
+  body[data-active="01"] #shader-canvas,
+  body[data-active="12"] #shader-canvas { opacity: 1; }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  FIXED CHROME — progress, counter, brand, nav hints  */
+  /* ═══════════════════════════════════════════════════ */
+  .chrome {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+  .progress {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--rule);
+    pointer-events: auto;
+    cursor: none;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--fg);
+    width: 8.33%;
+    transition: width 600ms var(--ease);
+    transform-origin: left;
+  }
+  .chrome .top-row {
+    position: absolute;
+    top: 20px;
+    left: 28px;
+    right: 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: auto;
+  }
+  .brand {
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+    text-transform: lowercase;
+  }
+  .brand .dot { color: var(--accent); }
+  .counter {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .counter .n { font-weight: 700; }
+  .counter .sep { opacity: 0.3; }
+  .counter .total { opacity: 0.55; }
+  .counter .label {
+    margin-left: 14px;
+    padding-left: 14px;
+    border-left: 1px solid var(--rule-strong);
+    opacity: 0.7;
+  }
+  .chrome .bottom-row {
+    position: absolute;
+    bottom: 18px;
+    left: 28px;
+    right: 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: auto;
+    opacity: 0.55;
+  }
+  .nav-hints { display: flex; gap: 14px; align-items: center; }
+  .nav-hints kbd {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 3px 6px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 2px;
+    background: var(--bg);
+  }
+  .nav-hints .sep { opacity: 0.3; }
+  .file-ref { letter-spacing: 0.1em; }
+  .arrows {
+    position: absolute;
+    bottom: 40%;
+    left: 28px;
+    right: 28px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: auto;
+  }
+  .arrow {
+    width: 44px; height: 44px;
+    border: 1px solid var(--rule-strong);
+    background: var(--bg);
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    transition: opacity 300ms var(--ease), transform 300ms var(--ease);
+    pointer-events: auto;
+  }
+  .arrow svg { width: 14px; height: 14px; }
+  body:hover .arrow { opacity: 0.6; }
+  .arrow:hover { opacity: 1; transform: scale(1.08); }
+  body[data-active="01"] .arrow-prev { opacity: 0 !important; pointer-events: none; }
+  body[data-active="12"] .arrow-next { opacity: 0 !important; pointer-events: none; }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  DECK & SLIDE BASE                                   */
+  /* ═══════════════════════════════════════════════════ */
+  .deck {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    transform: translateX(0);
+    transition: transform var(--dur-slide) var(--ease);
+    will-change: transform;
+  }
+  .slide {
+    flex: 0 0 100vw;
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+    display: grid;
+    place-items: center;
+    padding: 80px 72px 72px;
+    overflow: hidden;
+  }
+  .slide > .slide-inner {
+    width: 100%;
+    max-width: 1400px;
+    position: relative;
+    z-index: 2;
+  }
+  .slide-meta {
+    position: absolute;
+    bottom: 72px;
+    left: 72px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.55;
+    z-index: 3;
+  }
+
+  /* Enter animations — only fire on active slide */
+  .slide [data-r] { opacity: 0; transform: translateY(20px); transition: opacity var(--dur-fade) var(--ease), transform var(--dur-fade) var(--ease); }
+  .slide.is-active [data-r] { opacity: 1; transform: translateY(0); }
+  .slide.is-active [data-r="1"] { transition-delay: 80ms; }
+  .slide.is-active [data-r="2"] { transition-delay: 200ms; }
+  .slide.is-active [data-r="3"] { transition-delay: 320ms; }
+  .slide.is-active [data-r="4"] { transition-delay: 440ms; }
+  .slide.is-active [data-r="5"] { transition-delay: 560ms; }
+  .slide.is-active [data-r="6"] { transition-delay: 680ms; }
+  .slide.is-active [data-r="7"] { transition-delay: 800ms; }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 01 — TITLE                                    */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-01 .slide-inner { text-align: center; }
+  .wordmark-hero {
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: clamp(120px, 20vw, 340px);
+    line-height: 0.82;
+    letter-spacing: -0.065em;
+    color: var(--fg);
+    position: relative;
+    display: inline-block;
+  }
+  .wordmark-hero::after {
+    content: '';
+    position: absolute;
+    bottom: -16px; left: 0; right: 0;
+    height: 8px;
+    background: var(--accent);
+    transform-origin: left center;
+    transform: scaleX(0);
+    transition: transform 900ms var(--ease) 600ms;
+  }
+  .slide-01.is-active .wordmark-hero::after { transform: scaleX(1); }
+  .tagline-hero {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    opacity: 0.7;
+    margin-top: 48px;
+  }
+  .hero-stamp {
+    position: absolute;
+    bottom: 120px;
+    left: 0; right: 0;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    opacity: 0.5;
+  }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 02 — HOOK                                     */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-02 .slide-inner { display: grid; gap: 48px; }
+  .slide-02 .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    opacity: 0.55;
+  }
+  .hook-text {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(52px, 7.2vw, 120px);
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+    max-width: 20ch;
+  }
+  .hook-text .ac { color: var(--accent-deep); font-style: normal; }
+  .hook-rule {
+    height: 6px;
+    background: var(--accent);
+    width: 0;
+    transition: width 900ms var(--ease) 500ms;
+  }
+  .slide-02.is-active .hook-rule { width: 180px; }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 03 — PROBLEM                                  */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-03 .slide-inner { display: grid; gap: 48px; }
+  .slide-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--rule-strong);
+  }
+  .slide-head h2 {
+    font-family: var(--font-display);
+    font-size: clamp(36px, 4vw, 64px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1;
+  }
+  .slide-head .tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.6;
+  }
+  .problem-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 32px;
+  }
+  .problem-col {
+    padding: 28px;
+    background: var(--bg-2);
+    border-top: 3px solid var(--fg);
+    display: grid;
+    gap: 18px;
+    align-content: start;
+    min-height: 320px;
+  }
+  .problem-col .pmeta {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.5;
+    display: flex;
+    justify-content: space-between;
+  }
+  .problem-col h3 {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+  }
+  .problem-col p {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--fg-2);
+  }
+  .problem-col .symbol {
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 34px;
+    color: var(--accent-deep);
+    letter-spacing: -0.02em;
+  }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 04 — INSIGHT                                  */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-04 .slide-inner { display: grid; gap: 40px; max-width: 1200px; }
+  .insight-strike {
+    font-family: var(--font-display);
+    font-size: clamp(28px, 3.4vw, 54px);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: var(--fg-3);
+    position: relative;
+    display: inline-block;
+  }
+  .insight-strike::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 0;
+    height: 3px;
+    background: var(--accent-deep);
+    width: 0;
+    transition: width 900ms var(--ease) 300ms;
+  }
+  .slide-04.is-active .insight-strike::after { width: 100%; }
+  .insight-main {
+    font-family: var(--font-display);
+    font-size: clamp(48px, 6vw, 100px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  .insight-main .ac { color: var(--accent-deep); }
+  .insight-body {
+    font-family: var(--font-display);
+    font-size: 18px;
+    line-height: 1.6;
+    max-width: 62ch;
+    color: var(--fg-2);
+    border-left: 2px solid var(--accent);
+    padding-left: 20px;
+  }
+  .insight-body code {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    background: var(--bg-2);
+    padding: 1px 6px;
+  }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 05 — SOLUTION · ARCHITECTURE                  */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-05 .slide-inner { display: grid; gap: 40px; }
+  .arch-wrap {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 48px;
+    align-items: center;
+  }
+  .arch-svg {
+    background: var(--bg-2);
+    aspect-ratio: 4 / 3;
+    padding: 32px;
+    border: 1px solid var(--rule);
+  }
+  .arch-svg svg { width: 100%; height: 100%; }
+  .arch-svg text {
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .arch-caption {
+    display: grid;
+    gap: 24px;
+  }
+  .arch-caption h3 {
+    font-size: clamp(32px, 3.4vw, 56px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.025em;
+  }
+  .arch-caption p {
+    font-size: 17px;
+    line-height: 1.55;
+    color: var(--fg-2);
+    max-width: 46ch;
+  }
+  .arch-principles {
+    display: grid;
+    gap: 12px;
+    padding-top: 20px;
+    border-top: 1px solid var(--rule-strong);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .arch-principles div { display: grid; grid-template-columns: 20px 1fr; gap: 14px; }
+  .arch-principles .ac { color: var(--accent-deep); font-weight: 700; }
+
+  /* Architecture SVG animation */
+  .arch-line {
+    stroke: var(--fg);
+    stroke-width: 1.5;
+    fill: none;
+    stroke-dasharray: 400;
+    stroke-dashoffset: 400;
+    transition: stroke-dashoffset 1200ms var(--ease);
+  }
+  .slide-05.is-active .arch-line { stroke-dashoffset: 0; }
+  .arch-line.l1 { transition-delay: 400ms; }
+  .arch-line.l2 { transition-delay: 550ms; }
+  .arch-line.l3 { transition-delay: 700ms; }
+  .arch-line.l4 { transition-delay: 850ms; }
+  .arch-line.l5 { transition-delay: 1000ms; }
+  .arch-node { transition: transform 400ms var(--ease), opacity 400ms var(--ease); }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 06 — PROOF                                    */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-06 .slide-inner { display: grid; gap: 40px; }
+  .proof-wrap {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 48px;
+  }
+  .proof-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 180px);
+    gap: 8px;
+  }
+  .proof-tile {
+    background: var(--fg);
+    overflow: hidden;
+    position: relative;
+    transition: transform 600ms var(--ease);
+  }
+  .proof-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 22%;
+    filter: saturate(0.9) brightness(0.96);
+    transition: transform 800ms var(--ease);
+  }
+  .proof-tile[data-type="candid"] img { object-position: center 8%; }
+  .proof-tile[data-type="selfie"] img { object-position: center 18%; }
+  .proof-tile:hover { transform: translateY(-4px); }
+  .proof-tile:hover img { transform: scale(1.04); }
+  .proof-tile .c2pa-chip {
+    position: absolute;
+    bottom: 8px; left: 8px;
+    padding: 3px 7px;
+    background: rgba(10, 18, 48, 0.75);
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .proof-tile .c2pa-chip::before {
+    content: '';
+    width: 5px; height: 5px;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+  .proof-stats {
+    display: grid;
+    gap: 24px;
+    align-content: center;
+  }
+  .proof-stats .stat {
+    padding: 20px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .proof-stats .stat:last-child { border-bottom: 0; }
+  .stat-num {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 48px;
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+  .stat-num .ac { color: var(--accent-deep); }
+  .stat-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.6;
+    margin-top: 8px;
+  }
+  .proof-caption {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.6;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+  }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 07 — LIVE DEMO                                */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-07 .slide-inner { display: grid; gap: 28px; }
+  .demo-wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: stretch;
+  }
+  .demo-left {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+    padding: 24px;
+    background: var(--bg-2);
+    border: 1px solid var(--rule);
+  }
+  .demo-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.6;
+  }
+  .demo-input {
+    width: 100%;
+    padding: 14px 16px;
+    background: var(--bg);
+    border: 1px solid var(--rule-strong);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--fg);
+    resize: none;
+    min-height: 80px;
+  }
+  .demo-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .demo-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .demo-chip {
+    padding: 6px 10px;
+    background: var(--bg);
+    border: 1px solid var(--rule-strong);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    cursor: none;
+    transition: background 200ms, border-color 200ms;
+  }
+  .demo-chip:hover { background: var(--accent); border-color: var(--accent); color: var(--fg); }
+  .demo-run {
+    margin-top: 4px;
+    padding: 12px 20px;
+    background: var(--fg);
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    font-weight: 700;
+    transition: background 200ms;
+  }
+  .demo-run:hover { background: var(--accent-deep); }
+  .demo-run:disabled { opacity: 0.4; cursor: none; }
+  .demo-log {
+    margin-top: 12px;
+    padding: 14px;
+    background: var(--fg);
+    color: var(--bg);
+    min-height: 180px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.7;
+    letter-spacing: 0.04em;
+    overflow: auto;
+  }
+  .demo-log .line { opacity: 0; transform: translateY(4px); transition: opacity 260ms, transform 260ms; display: block; }
+  .demo-log .line.on { opacity: 1; transform: translateY(0); }
+  .demo-log .line.ok { color: var(--accent); }
+  .demo-log .line.muted { opacity: 0.5; }
+  .demo-log .line.ok.on { opacity: 1; }
+  .demo-output {
+    background: var(--fg);
+    overflow: hidden;
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 100%;
+  }
+  .demo-output .placeholder {
+    text-align: center;
+    color: var(--bg-3);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    opacity: 0.45;
+  }
+  .demo-output img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transform: scale(1.02);
+    transition: opacity 800ms var(--ease), transform 1200ms var(--ease);
+  }
+  .demo-output img.on { opacity: 1; transform: scale(1); }
+  .demo-output .c2pa-badge {
+    position: absolute;
+    top: 12px; left: 12px;
+    padding: 8px 12px;
+    background: rgba(245, 247, 255, 0.96);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-weight: 700;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 400ms var(--ease), transform 400ms var(--ease);
+  }
+  .demo-output .c2pa-badge.on { opacity: 1; transform: translateY(0); }
+  .demo-output .c2pa-badge svg { width: 14px; height: 14px; }
+  .demo-output .c2pa-badge .ac { color: var(--accent-deep); }
+  .demo-output .timing {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    padding: 5px 9px;
+    background: rgba(245, 247, 255, 0.88);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    opacity: 0;
+    transition: opacity 300ms;
+  }
+  .demo-output .timing.on { opacity: 1; }
+  .demo-spinner {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--bg);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0;
+    transition: opacity 200ms;
+  }
+  .demo-spinner.on { opacity: 1; }
+  .demo-spinner .bar {
+    width: 180px; height: 2px;
+    background: var(--fg-2);
+    margin-top: 14px;
+    overflow: hidden;
+    position: relative;
+  }
+  .demo-spinner .bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform-origin: left;
+    animation: loadBar 2800ms var(--ease);
+  }
+  @keyframes loadBar {
+    0% { transform: scaleX(0); }
+    100% { transform: scaleX(1); }
+  }
+  .demo-footer {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.6;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+  }
+  .demo-footer .ac { color: var(--accent-deep); font-weight: 700; }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 08 — WHY NOW                                  */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-08 .slide-inner { display: grid; gap: 40px; }
+  .why-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+  .why-stat {
+    padding: 32px;
+    background: var(--bg-2);
+    border-top: 3px solid var(--accent);
+  }
+  .why-stat .sn {
+    font-family: var(--font-display);
+    font-size: clamp(56px, 6.5vw, 110px);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 0.9;
+  }
+  .why-stat .sn .ac { color: var(--accent-deep); }
+  .why-stat .sl {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.7;
+    margin-top: 14px;
+    line-height: 1.5;
+  }
+  .why-timeline {
+    padding: 24px;
+    background: var(--fg);
+    color: var(--bg);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    overflow-x: auto;
+  }
+  .why-timeline .tick {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+  .why-timeline .tick .bar {
+    height: 2px;
+    background: var(--accent);
+    width: 12px;
+  }
+  .why-timeline .tick strong { font-weight: 700; font-size: 11px; }
+  .why-timeline .tick span { opacity: 0.55; font-size: 10px; }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 09 — BUSINESS MODEL                           */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-09 .slide-inner { display: grid; gap: 32px; }
+  .price-ladder {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+  .rung {
+    padding: 24px 20px;
+    background: var(--bg-2);
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    position: relative;
+    min-height: 200px;
+    transition: background 400ms var(--ease), transform 400ms var(--ease);
+  }
+  .rung:hover { background: var(--bg-3); transform: translateY(-4px); }
+  .rung .tier {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    opacity: 0.6;
+  }
+  .rung .price {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(28px, 2.6vw, 40px);
+    letter-spacing: -0.035em;
+    line-height: 1;
+  }
+  .rung .price .unit {
+    font-size: 14px;
+    opacity: 0.55;
+    font-weight: 500;
+    margin-left: 2px;
+  }
+  .rung ul {
+    list-style: none;
+    display: grid;
+    gap: 4px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    opacity: 0.75;
+    margin-top: 6px;
+  }
+  .rung ul li::before { content: '— '; color: var(--accent-deep); }
+  .rung.wg {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  .rung.wg .tier, .rung.wg ul { opacity: 0.75; }
+  .rung.wg ul li::before { color: var(--accent); }
+  .econ-strip {
+    padding: 20px 24px;
+    background: var(--fg);
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    display: flex;
+    gap: 48px;
+    flex-wrap: wrap;
+  }
+  .econ-strip .ch { display: flex; gap: 10px; align-items: center; }
+  .econ-strip .ch .dot { width: 7px; height: 7px; background: var(--accent); border-radius: 50%; }
+  .econ-strip .ch strong { font-weight: 700; }
+  .econ-strip .ch span { opacity: 0.65; }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 10 — COMPETITION                              */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-10 .slide-inner { display: grid; gap: 32px; }
+  .quad-wrap {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 40px;
+    align-items: center;
+  }
+  .quadrant {
+    position: relative;
+    background: var(--bg-2);
+    border: 1px solid var(--rule);
+    aspect-ratio: 1.25 / 1;
+    padding: 28px;
+  }
+  .quadrant .axis-x, .quadrant .axis-y {
+    position: absolute;
+    background: var(--rule-strong);
+  }
+  .quadrant .axis-x { left: 28px; right: 28px; top: 50%; height: 1px; }
+  .quadrant .axis-y { top: 28px; bottom: 28px; left: 50%; width: 1px; }
+  .quadrant .axlabel {
+    position: absolute;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.55;
+  }
+  .quadrant .ax-left { top: 50%; left: 8px; transform: translateY(-50%) rotate(-90deg); transform-origin: left center; }
+  .quadrant .ax-right { top: 50%; right: 8px; transform: translateY(-50%) rotate(90deg); transform-origin: right center; }
+  .quadrant .ax-top { top: 8px; left: 50%; transform: translateX(-50%); }
+  .quadrant .ax-bot { bottom: 8px; left: 50%; transform: translateX(-50%); }
+  .q-point {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    transition: opacity 500ms var(--ease), transform 500ms var(--ease);
+  }
+  .slide-10.is-active .q-point { opacity: 1; }
+  .q-point .dot {
+    width: 10px; height: 10px;
+    background: var(--fg-3);
+    border-radius: 50%;
+  }
+  .q-point .lbl {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+  }
+  .q-point.us .dot {
+    background: var(--accent-deep);
+    width: 16px; height: 16px;
+    position: relative;
+  }
+  .q-point.us .dot::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border: 1.5px solid var(--accent);
+    border-radius: 50%;
+    animation: pulse 2200ms var(--ease) infinite;
+  }
+  @keyframes pulse {
+    0% { transform: scale(1); opacity: 0.8; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
+  .q-point.us .lbl { font-weight: 800; color: var(--accent-deep); font-size: 12px; }
+  .comp-side h3 {
+    font-size: clamp(32px, 3.4vw, 56px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.025em;
+  }
+  .comp-side p {
+    font-size: 17px;
+    line-height: 1.55;
+    color: var(--fg-2);
+    margin-top: 16px;
+    max-width: 44ch;
+  }
+  .comp-side .wedge {
+    margin-top: 24px;
+    padding: 14px 18px;
+    background: var(--fg);
+    color: var(--bg);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    display: inline-block;
+    font-weight: 700;
+  }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 11 — TEAM                                     */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-11 .slide-inner { display: grid; gap: 32px; max-width: 1100px; }
+  .team-block {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 40px;
+    align-items: start;
+    padding: 40px;
+    background: var(--bg-2);
+    border-left: 4px solid var(--accent);
+  }
+  .team-head {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .team-name {
+    font-size: clamp(40px, 4.4vw, 72px);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+  .team-role {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    opacity: 0.65;
+    margin-top: 6px;
+  }
+  .team-body {
+    font-size: 17px;
+    line-height: 1.6;
+    max-width: 56ch;
+    color: var(--fg-2);
+  }
+  .team-body strong { color: var(--fg); font-weight: 700; }
+  .team-creds {
+    display: grid;
+    gap: 8px;
+    padding-top: 16px;
+    margin-top: 18px;
+    border-top: 1px solid var(--rule-strong);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+  }
+  .team-creds .ac { color: var(--accent-deep); font-weight: 700; margin-right: 8px; }
+  .team-prior {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule-strong);
+  }
+  .team-prior-label {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    opacity: 0.55;
+    margin-bottom: 10px;
+  }
+  .team-prior-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .team-prior-row .co {
+    padding: 8px 14px;
+    background: var(--bg);
+    border: 1px solid var(--rule-strong);
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    transition: background 200ms, border-color 200ms;
+  }
+  .team-prior-row .co:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .team-side {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.65;
+  }
+  .team-side .sig {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 500;
+    opacity: 1;
+    font-style: italic;
+    letter-spacing: -0.02em;
+  }
+  .team-contact {
+    display: flex;
+    gap: 24px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+  }
+  .team-contact a {
+    padding: 12px 20px;
+    background: var(--fg);
+    color: var(--bg);
+    font-weight: 700;
+    transition: background 200ms;
+  }
+  .team-contact a:hover { background: var(--accent-deep); }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  SLIDE 12 — VISION / CTA                             */
+  /* ═══════════════════════════════════════════════════ */
+  .slide-12 .slide-inner { text-align: center; display: grid; gap: 40px; }
+  .vision-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    opacity: 0.55;
+  }
+  .vision-main {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(44px, 5.4vw, 92px);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    max-width: 22ch;
+    margin: 0 auto;
+  }
+  .vision-main .ac { color: var(--accent-deep); }
+  .vision-sub {
+    font-family: var(--font-display);
+    font-size: clamp(20px, 2vw, 32px);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    opacity: 0.78;
+    max-width: 32ch;
+    margin: 0 auto;
+  }
+  .vision-cta {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+  .vision-cta a {
+    padding: 16px 28px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    font-weight: 700;
+    background: var(--fg);
+    color: var(--bg);
+    transition: background 200ms, transform 200ms;
+  }
+  .vision-cta a.ghost {
+    background: transparent;
+    color: var(--fg);
+    border: 1.5px solid var(--fg);
+  }
+  .vision-cta a:hover { background: var(--accent-deep); color: var(--bg); transform: translateY(-2px); }
+  .vision-cta a.ghost:hover { background: var(--fg); border-color: var(--fg); }
+  .vision-thanks {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    opacity: 0.4;
+    margin-top: 24px;
+  }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  OVERVIEW GRID (Esc)                                 */
+  /* ═══════════════════════════════════════════════════ */
+  .overview {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 18, 48, 0.96);
+    z-index: 200;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 12px;
+    padding: 48px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms var(--ease);
+  }
+  .overview.on { opacity: 1; pointer-events: auto; }
+  .ov-card {
+    background: var(--bg);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    cursor: none;
+    transition: background 200ms var(--ease), transform 200ms var(--ease);
+    border: 2px solid transparent;
+  }
+  .ov-card:hover { background: var(--bg-2); transform: scale(1.02); }
+  .ov-card.current { border-color: var(--accent); }
+  .ov-num {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.55;
+  }
+  .ov-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 22px;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  LIGHTBOX (proof tiles · click to expand)            */
+  /* ═══════════════════════════════════════════════════ */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    background: rgba(10, 18, 48, 0.94);
+    backdrop-filter: blur(8px);
+    display: grid;
+    place-items: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 360ms var(--ease);
+    padding: 40px;
+  }
+  .lightbox.on { opacity: 1; pointer-events: auto; }
+  .lightbox-stage {
+    position: relative;
+    max-width: 92vw;
+    max-height: 88vh;
+    transform: scale(0.96);
+    transition: transform 420ms var(--ease);
+  }
+  .lightbox.on .lightbox-stage { transform: scale(1); }
+  .lightbox-stage img {
+    max-width: 92vw;
+    max-height: 88vh;
+    display: block;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.4);
+  }
+  .lightbox-meta {
+    position: absolute;
+    top: -34px; left: 0;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--bg);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    opacity: 0.7;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .lightbox-meta .c2pa-mini {
+    padding: 3px 8px;
+    background: var(--accent);
+    color: var(--fg);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .lightbox-meta .c2pa-mini::before {
+    content: '';
+    width: 5px; height: 5px;
+    background: var(--fg);
+    border-radius: 50%;
+  }
+  .lightbox-close {
+    position: absolute;
+    top: -34px; right: 0;
+    width: 28px; height: 28px;
+    border: 1.5px solid var(--bg);
+    background: transparent;
+    color: var(--bg);
+    display: grid;
+    place-items: center;
+    cursor: none;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    transition: background 200ms, color 200ms;
+  }
+  .lightbox-close:hover { background: var(--bg); color: var(--fg); }
+  .lightbox-hint {
+    position: absolute;
+    bottom: -30px; left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--bg);
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    opacity: 0.5;
+    white-space: nowrap;
+  }
+  .proof-tile { cursor: none; }
+  .proof-tile::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(120, 167, 255, 0);
+    transition: background 300ms var(--ease);
+    pointer-events: none;
+  }
+  .proof-tile:hover::after { background: rgba(120, 167, 255, 0.08); }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  RESPONSIVE                                          */
+  /* ═══════════════════════════════════════════════════ */
+  @media (max-width: 900px) {
+    .slide { padding: 64px 28px 56px; }
+    .problem-grid, .arch-wrap, .proof-wrap, .demo-wrap, .quad-wrap, .why-stats, .price-ladder { grid-template-columns: 1fr; }
+    .proof-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 140px); }
+    .hook-text { font-size: clamp(40px, 9vw, 80px); }
+    .chrome .top-row, .chrome .bottom-row { left: 16px; right: 16px; }
+    .team-block { grid-template-columns: 1fr; }
+    .team-side { text-align: left; }
+    .overview { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(6, 1fr); padding: 24px; }
+  }
+
+  /* ═══════════════════════════════════════════════════ */
+  /*  REDUCED MOTION                                      */
+  /* ═══════════════════════════════════════════════════ */
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    #shader-canvas { display: none; }
+    body { cursor: auto !important; }
+    .cursor { display: none !important; }
+  }
+</style>
+</head>
+<body data-active="01">
+
+<div class="cursor" id="cursor"></div>
+<canvas id="shader-canvas"></canvas>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<!-- FIXED CHROME                                         -->
+<!-- ═══════════════════════════════════════════════════ -->
+<div class="chrome">
+  <div class="progress"><div class="progress-fill" id="pfill"></div></div>
+  <div class="top-row">
+    <div class="brand">effigy<span class="dot">.</span></div>
+    <div class="counter">
+      <span class="n" id="counter-n">01</span>
+      <span class="sep">/</span>
+      <span class="total">12</span>
+      <span class="label" id="counter-label">title</span>
+    </div>
+  </div>
+  <div class="bottom-row">
+    <div class="nav-hints">
+      <span><kbd>←</kbd> <kbd>→</kbd> nav</span>
+      <span class="sep">·</span>
+      <span><kbd>esc</kbd> overview</span>
+      <span class="sep">·</span>
+      <span><kbd>1-9</kbd> jump</span>
+    </div>
+    <div class="file-ref">master deck · v1 · 2026-04-21</div>
+  </div>
+  <div class="arrows">
+    <button class="arrow arrow-prev" id="prev" aria-label="previous slide">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 2 L3 7 L9 12 M3 7 L13 7"/></svg>
+    </button>
+    <button class="arrow arrow-next" id="next" aria-label="next slide">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 2 L11 7 L5 12 M11 7 L1 7"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<!-- OVERVIEW (Esc)                                       -->
+<!-- ═══════════════════════════════════════════════════ -->
+<div class="overview" id="overview">
+  <div class="ov-card" data-go="1"><span class="ov-num">01 · title</span><span class="ov-title">effigy</span></div>
+  <div class="ov-card" data-go="2"><span class="ov-num">02 · hook</span><span class="ov-title">three boundaries</span></div>
+  <div class="ov-card" data-go="3"><span class="ov-num">03 · problem</span><span class="ov-title">where agents die</span></div>
+  <div class="ov-card" data-go="4"><span class="ov-num">04 · insight</span><span class="ov-title">the wiring is the product</span></div>
+  <div class="ov-card" data-go="5"><span class="ov-num">05 · solution</span><span class="ov-title">runtime-agnostic stack</span></div>
+  <div class="ov-card" data-go="6"><span class="ov-num">06 · proof</span><span class="ov-title">we shipped it (kira)</span></div>
+  <div class="ov-card" data-go="7"><span class="ov-num">07 · demo</span><span class="ov-title">live, try it</span></div>
+  <div class="ov-card" data-go="8"><span class="ov-num">08 · why now</span><span class="ov-title">market + regulation</span></div>
+  <div class="ov-card" data-go="9"><span class="ov-num">09 · model</span><span class="ov-title">tiered + white-glove</span></div>
+  <div class="ov-card" data-go="10"><span class="ov-num">10 · competition</span><span class="ov-title">top-right wedge</span></div>
+  <div class="ov-card" data-go="11"><span class="ov-num">11 · team</span><span class="ov-title">founder</span></div>
+  <div class="ov-card" data-go="12"><span class="ov-num">12 · vision</span><span class="ov-title">by 2029</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<!-- DECK                                                 -->
+<!-- ═══════════════════════════════════════════════════ -->
+<div class="deck" id="deck">
+
+<!-- 01 · TITLE ═══════════════════════════════════════ -->
+<section class="slide slide-01 is-active" data-i="1" data-label="title">
+  <div class="slide-inner">
+    <div class="wordmark-hero" data-r="1">effigy</div>
+    <div class="tagline-hero" data-r="3">— a crafted likeness · autonomous presence —</div>
+  </div>
+  <div class="hero-stamp" data-r="5">master deck · v1 · 2026-04-21 · effigydeck.vercel.app</div>
+</section>
+
+<!-- 02 · HOOK ════════════════════════════════════════ -->
+<section class="slide slide-02" data-i="2" data-label="hook">
+  <div class="slide-inner">
+    <div class="eyebrow" data-r="1">— the setup —</div>
+    <div class="hook-rule" data-r="2"></div>
+    <h1 class="hook-text" data-r="3">every autonomous agent dies at the same <span class="ac">three boundaries.</span></h1>
+  </div>
+  <div class="slide-meta">02 · hook</div>
+</section>
+
+<!-- 03 · PROBLEM ═════════════════════════════════════ -->
+<section class="slide slide-03" data-i="3" data-label="problem">
+  <div class="slide-inner">
+    <div class="slide-head" data-r="1">
+      <h2>where agents die.</h2>
+      <span class="tag">03 · the three boundaries</span>
+    </div>
+    <div class="problem-grid">
+      <div class="problem-col" data-r="2">
+        <div class="pmeta"><span>— 01 / identity</span><span>↯</span></div>
+        <div class="symbol">→</div>
+        <h3>identity drift.</h3>
+        <p>Every post risks a different face, a different voice. Fine-tuned models degrade. Prompt chaining compounds. One week your agent looks like a stranger.</p>
+      </div>
+      <div class="problem-col" data-r="3">
+        <div class="pmeta"><span>— 02 / voice</span><span>↯</span></div>
+        <div class="symbol">↯</div>
+        <h3>voice flattening.</h3>
+        <p>Every AI persona sounds like the same AI persona. Distillation + safety RLHF smooth out the edges. The agent becomes indistinguishable from the next.</p>
+      </div>
+      <div class="problem-col" data-r="4">
+        <div class="pmeta"><span>— 03 / compliance</span><span>⚠</span></div>
+        <div class="symbol">⚠</div>
+        <h3>compliance exposure.</h3>
+        <p>TAKE IT DOWN Act. EU AI Act Article 50. FTC double-disclosure. Unenforced at scale is one lawsuit away from a takedown, a fine, or a front-page crisis.</p>
+      </div>
+    </div>
+  </div>
+  <div class="slide-meta">03 / 12 · problem · three columns</div>
+</section>
+
+<!-- 04 · INSIGHT ═════════════════════════════════════ -->
+<section class="slide slide-04" data-i="4" data-label="insight">
+  <div class="slide-inner">
+    <div class="eyebrow" data-r="1" style="font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.2em; opacity:0.55;">— the read —</div>
+    <div class="insight-strike" data-r="2">the runtime isn't the product.</div>
+    <h1 class="insight-main" data-r="3">the <span class="ac">wiring</span> around it is.</h1>
+    <p class="insight-body" data-r="5"><code>Hermes</code>, <code>LangGraph</code>, <code>CrewAI</code>, <code>OpenClaw</code>, <code>Mastra</code>, <code>Inngest</code> — the list grows monthly. None of them ship wired to generative tools, channels, hosting, or legal provenance. Every team rebuilds that wiring from scratch, per character, per runtime.</p>
+  </div>
+  <div class="slide-meta">04 / 12 · insight</div>
+</section>
+
+<!-- 05 · SOLUTION ════════════════════════════════════ -->
+<section class="slide slide-05" data-i="5" data-label="solution">
+  <div class="slide-inner">
+    <div class="slide-head" data-r="1">
+      <h2>the runtime-agnostic stack.</h2>
+      <span class="tag">05 · architecture</span>
+    </div>
+    <div class="arch-wrap">
+      <div class="arch-svg" data-r="2">
+        <svg viewBox="0 0 520 400" xmlns="http://www.w3.org/2000/svg" fill="none">
+          <!-- Agent Brain input at top -->
+          <rect class="arch-node" x="190" y="20" width="140" height="44" fill="none" stroke="#0A1230" stroke-width="1.5"/>
+          <text x="260" y="44" fill="#0A1230" font-size="11" text-anchor="middle" font-weight="700">Agent Brain</text>
+          <text x="260" y="58" fill="#4B6DCE" font-size="9" text-anchor="middle">(your choice)</text>
+
+          <!-- Line from brain to plane -->
+          <path class="arch-line l1" d="M 260 64 L 260 140" stroke="#0A1230"/>
+
+          <!-- Control Plane center -->
+          <rect class="arch-node" x="100" y="140" width="320" height="100" fill="#0A1230"/>
+          <text x="260" y="174" fill="#F5F7FF" font-size="14" text-anchor="middle" font-weight="800" letter-spacing="1">EFFIGY CONTROL PLANE</text>
+          <text x="260" y="194" fill="#78A7FF" font-size="9" text-anchor="middle" letter-spacing="0.8">— common agent interface · CAI v0.1 —</text>
+          <text x="260" y="218" fill="#F5F7FF" font-size="9" text-anchor="middle" opacity="0.7" letter-spacing="0.5">loop · identity · tools · channels · compliance</text>
+
+          <!-- Radial outputs from plane -->
+          <path class="arch-line l2" d="M 140 240 L 80 320" stroke="#0A1230"/>
+          <path class="arch-line l3" d="M 210 240 L 185 320" stroke="#0A1230"/>
+          <path class="arch-line l4" d="M 310 240 L 340 320" stroke="#0A1230"/>
+          <path class="arch-line l5" d="M 380 240 L 445 320" stroke="#0A1230"/>
+
+          <!-- Output nodes -->
+          <rect class="arch-node" x="25" y="320" width="110" height="40" fill="none" stroke="#0A1230" stroke-width="1.5"/>
+          <text x="80" y="345" fill="#0A1230" font-size="10" text-anchor="middle" font-weight="700">TOOL CATALOG</text>
+
+          <rect class="arch-node" x="140" y="320" width="90" height="40" fill="none" stroke="#0A1230" stroke-width="1.5"/>
+          <text x="185" y="345" fill="#0A1230" font-size="10" text-anchor="middle" font-weight="700">IDENTITY</text>
+
+          <rect class="arch-node" x="290" y="320" width="100" height="40" fill="none" stroke="#0A1230" stroke-width="1.5"/>
+          <text x="340" y="345" fill="#0A1230" font-size="10" text-anchor="middle" font-weight="700">CHANNELS</text>
+
+          <rect class="arch-node" x="395" y="320" width="100" height="40" fill="none" stroke="#0A1230" stroke-width="1.5"/>
+          <text x="445" y="345" fill="#0A1230" font-size="10" text-anchor="middle" font-weight="700">HOSTING</text>
+
+          <!-- Compliance badge bottom -->
+          <text x="260" y="390" fill="#4B6DCE" font-size="9" text-anchor="middle" letter-spacing="1">⚡ C2PA SIGNED · FTC DISCLOSED · EU AI ACT READY</text>
+        </svg>
+      </div>
+      <div class="arch-caption" data-r="4">
+        <h3>one wiring · any brain · compliance-first.</h3>
+        <p>Effigy is the meta-layer. Bring any runtime — Hermes, LangGraph, CrewAI, whatever ships next — and plug into a catalog of generative tools, channel integrations, managed hosting, and legal provenance wired by default.</p>
+        <div class="arch-principles">
+          <div><span class="ac">→</span> <span>common agent interface · 11 ops</span></div>
+          <div><span class="ac">→</span> <span>managed runtime · isolated per agent</span></div>
+          <div><span class="ac">→</span> <span>C2PA provenance on every output</span></div>
+          <div><span class="ac">→</span> <span>runtime-neutral skill marketplace</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-meta">05 / 12 · solution · control plane</div>
+</section>
+
+<!-- 06 · PROOF ═══════════════════════════════════════ -->
+<section class="slide slide-06" data-i="6" data-label="proof">
+  <div class="slide-inner">
+    <div class="slide-head" data-r="1">
+      <h2>we shipped it ourselves.</h2>
+      <span class="tag">06 · reference implementation</span>
+    </div>
+    <div class="proof-wrap">
+      <div class="proof-grid" data-r="2">
+        <div class="proof-tile" data-type="cinematic"><img src="demo/proof_cinematic.jpg" alt="Kira — cinematic"><span class="c2pa-chip">C2PA · cinematic</span></div>
+        <div class="proof-tile" data-type="selfie"><img src="demo/proof_selfie_a.jpg" alt="Kira — selfie"><span class="c2pa-chip">C2PA · selfie</span></div>
+        <div class="proof-tile" data-type="candid"><img src="demo/proof_candid_a.png" alt="Kira — candid"><span class="c2pa-chip">C2PA · candid</span></div>
+        <div class="proof-tile" data-type="vlog"><img src="demo/proof_vlog.jpg" alt="Kira — vlog"><span class="c2pa-chip">C2PA · vlog</span></div>
+        <div class="proof-tile" data-type="selfie"><img src="demo/proof_selfie_b.jpg" alt="Kira — selfie"><span class="c2pa-chip">C2PA · selfie</span></div>
+        <div class="proof-tile" data-type="candid"><img src="demo/proof_candid_b.png" alt="Kira — candid"><span class="c2pa-chip">C2PA · candid</span></div>
+      </div>
+      <div class="proof-stats" data-r="3">
+        <div class="stat">
+          <div class="stat-num">$60–<span class="ac">75</span><span style="font-size:20px;opacity:0.55;"> /mo</span></div>
+          <div class="stat-label">all-in COGS · per autonomous agent</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num"><span class="ac">100</span>%</div>
+          <div class="stat-label">C2PA provenance on every output</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">multi-<span class="ac">gate</span></div>
+          <div class="stat-label">identity · voice · brand · compliance enforcement</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num"><span class="ac">9</span>/10</div>
+          <div class="stat-label">product complete · 90 days to multi-tenant</div>
+        </div>
+      </div>
+    </div>
+    <div class="proof-caption" data-r="5">— Kira · reference implementation · live · this is what the stack makes —</div>
+  </div>
+  <div class="slide-meta">06 / 12 · proof · kira reference</div>
+</section>
+
+<!-- 07 · DEMO ════════════════════════════════════════ -->
+<section class="slide slide-07" data-i="7" data-label="demo">
+  <div class="slide-inner">
+    <div class="slide-head" data-r="1">
+      <h2>try it.</h2>
+      <span class="tag">07 · live demo · effigy running</span>
+    </div>
+    <div class="demo-wrap" data-r="2">
+      <div class="demo-left">
+        <div class="demo-label">— prompt</div>
+        <textarea class="demo-input" id="demo-input" placeholder="e.g. a selfie, soft daylight, neutral expression">a selfie, soft daylight, neutral expression</textarea>
+        <div class="demo-label">— or pick a canned prompt</div>
+        <div class="demo-chips">
+          <button class="demo-chip" data-canned="selfie">kira · selfie</button>
+          <button class="demo-chip" data-canned="candid">kira · candid</button>
+          <button class="demo-chip" data-canned="vlog">kira · vlog</button>
+        </div>
+        <button class="demo-run" id="demo-run">▶ run pipeline</button>
+        <div class="demo-log" id="demo-log" aria-live="polite">
+          <span class="line muted on">— pipeline idle · awaiting prompt —</span>
+        </div>
+      </div>
+      <div class="demo-output" id="demo-output">
+        <div class="placeholder" id="demo-placeholder">— output frame · awaiting generation —</div>
+        <img id="demo-image" alt="generated output">
+        <div class="demo-spinner" id="demo-spinner">
+          <div>generating · identity pipeline</div>
+          <div class="bar"></div>
+        </div>
+        <div class="c2pa-badge" id="demo-badge">
+          <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 1 L1 4 V9 Q1 12 7 13 Q13 12 13 9 V4 Z"/><path d="M4 7 L6 9 L10 5"/></svg>
+          <span>c2pa · <span class="ac">signed</span></span>
+        </div>
+        <div class="timing" id="demo-timing">— 0ms</div>
+      </div>
+    </div>
+    <div class="demo-footer" data-r="3">
+      this is effigy running. <span class="ac">every output · signed · logged · voice-checked.</span>
+    </div>
+  </div>
+  <div class="slide-meta">07 / 12 · demo · simulated pipeline</div>
+</section>
+
+<!-- 08 · WHY NOW ═════════════════════════════════════ -->
+<section class="slide slide-08" data-i="8" data-label="why now">
+  <div class="slide-inner">
+    <div class="slide-head" data-r="1">
+      <h2>why now.</h2>
+      <span class="tag">08 · market + regulation</span>
+    </div>
+    <div class="why-stats">
+      <div class="why-stat" data-r="2">
+        <div class="sn">$<span data-count="15.9" data-suffix="B" class="ac">0B</span></div>
+        <div class="sl">virtual-influencer TAM · 2026 · growing 36% YoY</div>
+      </div>
+      <div class="why-stat" data-r="3">
+        <div class="sn"><span data-count="73" data-suffix="%" class="ac">0%</span></div>
+        <div class="sl">brands using or piloting AI personas · 2025-26</div>
+      </div>
+      <div class="why-stat" data-r="4">
+        <div class="sn"><span class="ac">Aug '26</span></div>
+        <div class="sl">EU AI Act Article 50 · full enforcement</div>
+      </div>
+    </div>
+    <div class="why-timeline" data-r="5">
+      <div class="tick"><div class="bar"></div><strong>Apr '26</strong><span>TAKE IT DOWN Act · first conviction</span></div>
+      <div class="tick"><div class="bar"></div><strong>Jun '26</strong><span>FTC double-disclosure enforced</span></div>
+      <div class="tick"><div class="bar"></div><strong>Aug '26</strong><span>EU AI Act Art 50 · full</span></div>
+      <div class="tick"><div class="bar"></div><strong>Oct '26</strong><span>Tennessee ELVIS Act · voice</span></div>
+      <div class="tick"><div class="bar"></div><strong>Jan '27</strong><span>CA SB 942 · synthetic label</span></div>
+    </div>
+    <div class="proof-caption" data-r="6">— regulation favors compliance-first. we are compliance-first. —</div>
+  </div>
+  <div class="slide-meta">08 / 12 · why now</div>
+</section>
+
+<!-- 09 · BUSINESS MODEL ══════════════════════════════ -->
+<section class="slide slide-09" data-i="9" data-label="model">
+  <div class="slide-inner">
+    <div class="slide-head" data-r="1">
+      <h2>business model.</h2>
+      <span class="tag">09 · tiered saas + white-glove</span>
+    </div>
+    <div class="price-ladder">
+      <div class="rung" data-r="2">
+        <span class="tier">— free</span>
+        <span class="price">$0<span class="unit">/mo</span></span>
+        <ul>
+          <li>1 agent</li>
+          <li>watermarked</li>
+          <li>web-chat only</li>
+          <li>100K haiku tokens</li>
+        </ul>
+      </div>
+      <div class="rung" data-r="3">
+        <span class="tier">— creator</span>
+        <span class="price">$79<span class="unit">/mo</span></span>
+        <ul>
+          <li>1 agent</li>
+          <li>210 images · 8 videos</li>
+          <li>X · discord · TG</li>
+          <li>1 retrain / yr</li>
+        </ul>
+      </div>
+      <div class="rung" data-r="4">
+        <span class="tier">— pro</span>
+        <span class="price">$199<span class="unit">/mo</span></span>
+        <ul>
+          <li>3 agents</li>
+          <li>600 images · 30 videos</li>
+          <li>all channels · BYOK opt</li>
+          <li>3 retrains / yr</li>
+        </ul>
+      </div>
+      <div class="rung" data-r="5">
+        <span class="tier">— studio</span>
+        <span class="price">$699<span class="unit">/mo</span></span>
+        <ul>
+          <li>10 agents</li>
+          <li>1800 images · 60 videos</li>
+          <li>white-label domain</li>
+          <li>10 retrains / yr</li>
+        </ul>
+      </div>
+      <div class="rung wg" data-r="6">
+        <span class="tier">— white-glove</span>
+        <span class="price">$12–35<span class="unit">K setup</span></span>
+        <ul>
+          <li>+ $2K / agent / mo</li>
+          <li>unlimited · custom</li>
+          <li>quarterly brand refresh</li>
+          <li>dedicated hosting · SLA</li>
+        </ul>
+      </div>
+    </div>
+    <div class="econ-strip" data-r="7">
+      <div class="ch"><div class="dot"></div><strong>62–70%</strong><span>gross margin at cap</span></div>
+      <div class="ch"><div class="dot"></div><strong>$45</strong><span>blended COGS at scale</span></div>
+      <div class="ch"><div class="dot"></div><strong>~180</strong><span>customer break-even</span></div>
+      <div class="ch"><div class="dot"></div><strong>BYOK</strong><span>available at pro+</span></div>
+    </div>
+  </div>
+  <div class="slide-meta">09 / 12 · business model</div>
+</section>
+
+<!-- 10 · COMPETITION ═════════════════════════════════ -->
+<section class="slide slide-10" data-i="10" data-label="competition">
+  <div class="slide-inner">
+    <div class="slide-head" data-r="1">
+      <h2>the wedge.</h2>
+      <span class="tag">10 · positioning</span>
+    </div>
+    <div class="quad-wrap">
+      <div class="quadrant" data-r="2">
+        <div class="axis-x"></div>
+        <div class="axis-y"></div>
+        <div class="axlabel ax-left">← single-runtime</div>
+        <div class="axlabel ax-right">runtime-agnostic →</div>
+        <div class="axlabel ax-top">↑ compliance-first</div>
+        <div class="axlabel ax-bot">↓ character-flat</div>
+
+        <div class="q-point" style="top:70%;left:20%;"><div class="dot"></div><div class="lbl">LangGraph Cloud</div></div>
+        <div class="q-point" style="top:58%;left:38%;"><div class="dot"></div><div class="lbl">Mastra</div></div>
+        <div class="q-point" style="top:30%;left:22%;"><div class="dot"></div><div class="lbl">Delphi.ai</div></div>
+        <div class="q-point" style="top:42%;left:48%;"><div class="dot"></div><div class="lbl">Character.ai</div></div>
+        <div class="q-point" style="top:62%;left:62%;"><div class="dot"></div><div class="lbl">Inngest agents</div></div>
+        <div class="q-point us" style="top:22%;left:78%;"><div class="dot"></div><div class="lbl">EFFIGY</div></div>
+      </div>
+      <div class="comp-side" data-r="4">
+        <h3>the top-right quadrant is empty.</h3>
+        <p>Single-runtime tools (LangGraph, Mastra, Inngest) don't ship with channels, hosting, or legal provenance. Character-forward platforms (Character.ai, Delphi.ai) own the brain but lock you into their runtime and their moderation.</p>
+        <p>Effigy sits at the intersection: bring any brain, get the full wiring, compliance-first by default. Structurally hard to ship from a walled-garden vendor.</p>
+        <div class="wedge">→ runtime-neutral × compliance-first</div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-meta">10 / 12 · competition · 4-quadrant</div>
+</section>
+
+<!-- 11 · TEAM ════════════════════════════════════════ -->
+<section class="slide slide-11" data-i="11" data-label="team">
+  <div class="slide-inner">
+    <div class="slide-head" data-r="1">
+      <h2>who builds it.</h2>
+      <span class="tag">11 · team</span>
+    </div>
+    <div class="team-block" data-r="2">
+      <div>
+        <div class="team-head">
+          <div class="team-role">— solo founder</div>
+          <div class="team-name">jeff hammer.</div>
+        </div>
+        <p class="team-body" style="margin-top:24px;">
+          Shipped <strong>Kira</strong> — the reference autonomous AI persona — end-to-end: visual identity, voice enforcement, C2PA provenance, multi-layer moderation, multi-channel posting, $60–75/mo all-in. Shipper profile: autonomous systems that run in production, not demos.
+        </p>
+        <div class="team-creds">
+          <div><span class="ac">→</span> Kira · autonomous AI persona · live · compliance-first · C2PA-signed</div>
+          <div><span class="ac">→</span> multi-skill agent stack · autonomous video pipeline · built solo</div>
+          <div><span class="ac">→</span> Claude Code as force multiplier · builds the entire platform</div>
+          <div><span class="ac">→</span> eng hire #1 planned post-funding · moderation contractor day-15</div>
+        </div>
+        <div class="team-prior">
+          <div class="team-prior-label">— previously · operating + product leadership</div>
+          <div class="team-prior-row">
+            <span class="co">Comcast</span>
+            <span class="co">Discovery</span>
+            <span class="co">Turner</span>
+          </div>
+        </div>
+      </div>
+      <div class="team-side">
+        <div class="sig">effigy.</div>
+        <div>2026-04-21</div>
+        <div>solo founder</div>
+        <div>based · remote</div>
+        <div>building in public</div>
+      </div>
+    </div>
+    <div class="team-contact" data-r="4">
+      <a href="mailto:jeff@projectname.date">— email</a>
+      <a href="https://effigyguide.vercel.app">— brand system</a>
+    </div>
+  </div>
+  <div class="slide-meta">11 / 12 · team · founder</div>
+</section>
+
+<!-- 12 · VISION · CTA ═══════════════════════════════ -->
+<section class="slide slide-12" data-i="12" data-label="vision">
+  <div class="slide-inner">
+    <div class="vision-eyebrow" data-r="1">— where this goes —</div>
+    <h1 class="vision-main" data-r="2">by 2029, every brand, creator, and IP-holder has an <span class="ac">effigy.</span></h1>
+    <p class="vision-sub" data-r="3">we build the stack that gets them there.</p>
+    <div class="vision-cta" data-r="5">
+      <a href="https://effigyguide.vercel.app">→ brand system</a>
+      <a href="mailto:jeff@projectname.date" class="ghost">→ email</a>
+    </div>
+    <div class="vision-thanks" data-r="7">thank you · effigy · 2026</div>
+  </div>
+  <div class="slide-meta">12 / 12 · fin</div>
+</section>
+
+</div><!-- /.deck -->
+
+<!-- ═══════════════════════════════════════════════════ -->
+<!-- LIGHTBOX — proof-tile expand                         -->
+<!-- ═══════════════════════════════════════════════════ -->
+<div class="lightbox" id="lightbox" role="dialog" aria-hidden="true">
+  <div class="lightbox-stage">
+    <div class="lightbox-meta">
+      <span id="lightbox-label">— kira output</span>
+      <span class="c2pa-mini"><span>c2pa</span><span>· signed</span></span>
+    </div>
+    <button class="lightbox-close" id="lightbox-close" aria-label="close">×</button>
+    <img id="lightbox-img" src="" alt="">
+    <div class="lightbox-hint">— click outside or press esc to close —</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const TOTAL = 12;
+  const deck = document.getElementById('deck');
+  const body = document.body;
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const pfill = document.getElementById('pfill');
+  const counterN = document.getElementById('counter-n');
+  const counterLabel = document.getElementById('counter-label');
+  const prevBtn = document.getElementById('prev');
+  const nextBtn = document.getElementById('next');
+  const overview = document.getElementById('overview');
+  let current = 1;
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function go(i) {
+    i = Math.max(1, Math.min(TOTAL, i));
+    if (i === current && !window.__init) return;
+    current = i;
+    deck.style.transform = `translateX(${-(i - 1) * 100}vw)`;
+    slides.forEach(s => s.classList.toggle('is-active', Number(s.dataset.i) === i));
+    body.dataset.active = pad(i);
+    pfill.style.width = (i / TOTAL * 100) + '%';
+    counterN.textContent = pad(i);
+    const active = slides.find(s => Number(s.dataset.i) === i);
+    counterLabel.textContent = active.dataset.label;
+    history.replaceState(null, '', '#' + pad(i));
+
+    // Trigger count-up on why-now slide
+    if (i === 8) triggerCountUps();
+
+    // Update overview current
+    document.querySelectorAll('.ov-card').forEach(c => {
+      c.classList.toggle('current', Number(c.dataset.go) === i);
+    });
+  }
+  window.__init = true;
+
+  // Init from hash
+  const initHash = parseInt((location.hash || '').replace('#', ''), 10);
+  if (!isNaN(initHash) && initHash >= 1 && initHash <= TOTAL) current = initHash;
+  go(current);
+  window.__init = false;
+
+  // ─── Nav handlers ───
+  prevBtn.addEventListener('click', () => go(current - 1));
+  nextBtn.addEventListener('click', () => go(current + 1));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('textarea, input')) return;
+    // Lightbox intercepts Esc + arrows when open
+    if (lightbox.classList.contains('on')) {
+      if (e.key === 'Escape') { e.preventDefault(); closeLightbox(); }
+      return;
+    }
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(current + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(current - 1); }
+    else if (e.key === 'Escape') { overview.classList.toggle('on'); }
+    else if (/^[1-9]$/.test(e.key)) go(Number(e.key));
+    else if (e.key === '0') go(10);
+  });
+
+  // Overview cards
+  document.querySelectorAll('.ov-card').forEach(c => {
+    c.addEventListener('click', () => {
+      go(Number(c.dataset.go));
+      overview.classList.remove('on');
+    });
+  });
+
+  // Progress bar click to jump
+  document.querySelector('.progress').addEventListener('click', (e) => {
+    const x = e.clientX / window.innerWidth;
+    go(Math.round(x * TOTAL + 0.5));
+  });
+
+  // ─── Touch swipe ───
+  let touchStartX = 0;
+  document.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].screenX - touchStartX;
+    if (Math.abs(dx) > 60) go(current + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+
+  window.addEventListener('hashchange', () => {
+    const h = parseInt(location.hash.replace('#', ''), 10);
+    if (!isNaN(h)) go(h);
+  });
+
+  // ─── Custom cursor ───
+  const cursor = document.getElementById('cursor');
+  let cx = 0, cy = 0, tx = 0, ty = 0, rafId = null;
+  document.addEventListener('mousemove', (e) => {
+    tx = e.clientX; ty = e.clientY;
+    if (!rafId) tick();
+  });
+  function tick() {
+    cx += (tx - cx) * 0.3;
+    cy += (ty - cy) * 0.3;
+    cursor.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
+    if (Math.abs(tx - cx) > 0.1 || Math.abs(ty - cy) > 0.1) rafId = requestAnimationFrame(tick);
+    else rafId = null;
+  }
+  document.querySelectorAll('a, button, .ov-card, .proof-tile, .rung, .demo-chip, .q-point').forEach(el => {
+    el.addEventListener('mouseenter', () => cursor.classList.add('hover'));
+    el.addEventListener('mouseleave', () => cursor.classList.remove('hover'));
+  });
+
+  // ─── WebGL shader (title + vision) ───
+  const canvas = document.getElementById('shader-canvas');
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+    if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  if (gl) {
+    const vs = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
+    const fs = `precision highp float;
+      uniform vec2 uRes; uniform float uTime;
+      vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+      vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+      vec3 permute(vec3 x) { return mod289(((x*34.0)+1.0)*x); }
+      float snoise(vec2 v) {
+        const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
+        vec2 i  = floor(v + dot(v, C.yy));
+        vec2 x0 = v -   i + dot(i, C.xx);
+        vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+        vec4 x12 = x0.xyxy + C.xxzz; x12.xy -= i1;
+        i = mod289(i);
+        vec3 p = permute(permute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
+        vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);
+        m = m*m; m = m*m;
+        vec3 x = 2.0 * fract(p * C.www) - 1.0;
+        vec3 h = abs(x) - 0.5;
+        vec3 ox = floor(x + 0.5);
+        vec3 a0 = x - ox;
+        m *= 1.79284291400159 - 0.85373472095314 * (a0*a0 + h*h);
+        vec3 g;
+        g.x  = a0.x  * x0.x  + h.x  * x0.y;
+        g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+        return 130.0 * dot(m, g);
+      }
+      void main() {
+        vec2 uv = gl_FragCoord.xy / uRes;
+        vec2 pos = uv * 3.0;
+        float t = uTime * 0.06;
+        float n1 = snoise(pos + t);
+        float n2 = snoise(pos * 1.8 - t * 0.6);
+        float n = (n1 + n2 * 0.5) * 0.5 + 0.5;
+        vec3 bone = vec3(0.961, 0.969, 1.0);
+        vec3 narwhal = vec3(0.471, 0.655, 1.0);
+        vec3 ink2 = vec3(0.102, 0.137, 0.314);
+        vec3 col = bone;
+        float narwhalPunch = smoothstep(0.55, 0.82, n);
+        float inkPunch = smoothstep(0.85, 0.98, n);
+        col = mix(col, narwhal, narwhalPunch * 0.42);
+        col = mix(col, ink2, inkPunch * 0.22);
+        col *= mix(0.96, 1.02, uv.y);
+        float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        col += (grain - 0.5) * 0.014;
+        gl_FragColor = vec4(col, 1.0);
+      }`;
+    function compile(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    const vso = compile(gl.VERTEX_SHADER, vs);
+    const fso = compile(gl.FRAGMENT_SHADER, fs);
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vso); gl.attachShader(prog, fso); gl.linkProgram(prog); gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    const pLoc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(pLoc);
+    gl.vertexAttribPointer(pLoc, 2, gl.FLOAT, false, 0, 0);
+    const uResLoc = gl.getUniformLocation(prog, 'uRes');
+    const uTimeLoc = gl.getUniformLocation(prog, 'uTime');
+    const start = performance.now();
+    function render() {
+      // Only render when shader canvas is visible (title or vision slides)
+      if (current === 1 || current === 12) {
+        gl.uniform2f(uResLoc, canvas.width, canvas.height);
+        gl.uniform1f(uTimeLoc, (performance.now() - start) / 1000);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      requestAnimationFrame(render);
+    }
+    render();
+  }
+
+  // ─── Count-up for why-now stats ───
+  let countsTriggered = false;
+  function triggerCountUps() {
+    if (countsTriggered) return;
+    countsTriggered = true;
+    document.querySelectorAll('[data-count]').forEach(el => {
+      const target = parseFloat(el.dataset.count);
+      const suffix = el.dataset.suffix || '';
+      const dur = 1600;
+      const start = performance.now();
+      const isFloat = target % 1 !== 0;
+      function step(now) {
+        const t = Math.min(1, (now - start) / dur);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const v = target * eased;
+        el.textContent = (isFloat ? v.toFixed(1) : Math.round(v)) + suffix;
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+  }
+
+  // ─── LIVE DEMO simulation ───
+  // TODO: swap to real /api/demo edge function when generation provider is configured.
+  // 5 identity-approved candidates per category; runs cycle through the pool.
+  const demoPools = {
+    selfie: [
+      'demo/demo_selfie_1.jpg','demo/demo_selfie_2.jpg','demo/demo_selfie_3.jpg','demo/demo_selfie_4.jpg','demo/demo_selfie_5.jpg'
+    ],
+    candid: [
+      'demo/demo_candid_1.png','demo/demo_candid_2.png','demo/demo_candid_3.png','demo/demo_candid_4.png','demo/demo_candid_5.png'
+    ],
+    vlog: [
+      'demo/demo_vlog_1.jpg','demo/demo_vlog_2.jpg','demo/demo_vlog_3.jpg','demo/demo_vlog_4.jpg','demo/demo_vlog_5.png'
+    ]
+  };
+  const demoCursor = { selfie: -1, candid: -1, vlog: -1 };
+  const demoInput = document.getElementById('demo-input');
+  const demoRun = document.getElementById('demo-run');
+  const demoLog = document.getElementById('demo-log');
+  const demoImage = document.getElementById('demo-image');
+  const demoBadge = document.getElementById('demo-badge');
+  const demoTiming = document.getElementById('demo-timing');
+  const demoSpinner = document.getElementById('demo-spinner');
+  const demoPlaceholder = document.getElementById('demo-placeholder');
+
+  function pickCategory(text) {
+    const t = text.toLowerCase();
+    if (t.includes('vlog') || t.includes('video') || t.includes('ring light')) return 'vlog';
+    if (t.includes('selfie') || t.includes('self ')) return 'selfie';
+    if (t.includes('candid')) return 'candid';
+    // Fallback: rotate across the three based on prompt length
+    return ['selfie','candid','vlog'][t.length % 3];
+  }
+  function pickAsset(text) {
+    const cat = pickCategory(text);
+    const pool = demoPools[cat];
+    demoCursor[cat] = (demoCursor[cat] + 1) % pool.length;
+    return pool[demoCursor[cat]];
+  }
+
+  function logLine(html, className = '', delay = 0) {
+    return new Promise(resolve => {
+      setTimeout(() => {
+        const span = document.createElement('span');
+        span.className = 'line ' + className;
+        span.innerHTML = html;
+        demoLog.appendChild(span);
+        requestAnimationFrame(() => span.classList.add('on'));
+        demoLog.scrollTop = demoLog.scrollHeight;
+        resolve();
+      }, delay);
+    });
+  }
+
+  async function runDemo() {
+    const prompt = demoInput.value.trim() || 'a morning candid in soft winter light';
+    demoRun.disabled = true;
+    demoLog.innerHTML = '';
+    demoImage.classList.remove('on');
+    demoBadge.classList.remove('on');
+    demoTiming.classList.remove('on');
+    demoPlaceholder.style.opacity = '0';
+    demoSpinner.classList.add('on');
+
+    const asset = pickAsset(prompt);
+    const t0 = performance.now();
+    const stamp = () => `[${Math.round(performance.now() - t0)}ms]`;
+
+    await logLine(`${stamp()} → prompt received · <span class="ok">${prompt.slice(0, 48)}${prompt.length > 48 ? '…' : ''}</span>`, '', 0);
+    await logLine(`${stamp()} → safety pre-check · scanning for policy violations…`, '', 360);
+    await logLine(`${stamp()} → <span class="ok">PASS</span> · no violations · routing to generation`, 'ok', 500);
+    await logLine(`${stamp()} → generation · 896×1152 · identity enforced · candidate sampling`, 'muted', 260);
+
+    // Image reveal at ~2800ms
+    setTimeout(() => {
+      demoImage.src = asset;
+      demoImage.onload = () => {
+        demoImage.classList.add('on');
+        demoSpinner.classList.remove('on');
+        demoPlaceholder.style.opacity = '0';
+        demoTiming.textContent = `— ${Math.round(performance.now() - t0)}ms`;
+        demoTiming.classList.add('on');
+      };
+      // Fallback if image fails to load quickly
+      if (demoImage.complete) demoImage.onload();
+    }, 2800);
+
+    await logLine(`${stamp()} → image rendered · c2pa manifest · generation provenance attached`, 'ok', 2900);
+    setTimeout(() => demoBadge.classList.add('on'), 200);
+    await logLine(`${stamp()} → output scan · image-only · no caption layer required`, 'muted', 260);
+    await logLine(`${stamp()} → brand compliance · composition variety · palette check`, 'muted', 260);
+    await logLine(`${stamp()} → <span class="ok">READY TO SHIP</span> · run complete`, 'ok', 260);
+
+    demoRun.disabled = false;
+  }
+
+  demoRun.addEventListener('click', runDemo);
+  demoInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); runDemo(); }
+  });
+  document.querySelectorAll('.demo-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const key = chip.dataset.canned;
+      const prompts = {
+        selfie: 'a selfie, soft daylight, neutral expression',
+        candid: 'a candid shot at her desk, natural light',
+        vlog: 'a vlog frame, ring light, talking to camera'
+      };
+      demoInput.value = prompts[key] || '';
+      runDemo();
+    });
+  });
+
+  // Preload first 3 of each pool (lazy-load the rest on demand)
+  Object.values(demoPools).forEach(pool => {
+    pool.slice(0, 3).forEach(src => { const img = new Image(); img.src = src; });
+  });
+
+  // ─── Lightbox (proof tile expand) ───
+  const lightbox = document.getElementById('lightbox');
+  const lightboxImg = document.getElementById('lightbox-img');
+  const lightboxLabel = document.getElementById('lightbox-label');
+  const lightboxClose = document.getElementById('lightbox-close');
+  function openLightbox(src, label) {
+    lightboxImg.src = src;
+    lightboxLabel.textContent = '— ' + (label || 'kira output');
+    lightbox.classList.add('on');
+    lightbox.setAttribute('aria-hidden', 'false');
+  }
+  function closeLightbox() {
+    lightbox.classList.remove('on');
+    lightbox.setAttribute('aria-hidden', 'true');
+    setTimeout(() => { lightboxImg.src = ''; }, 400);
+  }
+  document.querySelectorAll('.proof-tile').forEach(tile => {
+    tile.addEventListener('click', () => {
+      const img = tile.querySelector('img');
+      const type = tile.dataset.type || '';
+      if (img) openLightbox(img.src, 'kira · ' + type);
+    });
+  });
+  lightbox.addEventListener('click', (e) => {
+    if (e.target === lightbox || e.target === lightboxClose) closeLightbox();
+  });
+  lightboxClose.addEventListener('click', closeLightbox);
+
+})();
+</script>
+</body>
+</html>

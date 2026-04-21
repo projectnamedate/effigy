@@ -1,0 +1,21 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/", "destination": "/brand-guide" },
+    { "source": "/logo", "destination": "/logo-directions" },
+    { "source": "/marks", "destination": "/logomark-options" }
+  ],
+  "redirects": [
+    { "source": "/deck", "destination": "https://effigydeck.vercel.app", "permanent": true },
+    { "source": "/picks", "destination": "/", "permanent": false }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ]
+}

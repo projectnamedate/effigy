@@ -1,0 +1,17 @@
+{
+  "name": "@effigy/examples",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "quickstart": "tsx quickstart.ts"
+  },
+  "dependencies": {
+    "@effigy/adapter-hermes": "workspace:^",
+    "@effigy/cai-spec": "workspace:^"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
